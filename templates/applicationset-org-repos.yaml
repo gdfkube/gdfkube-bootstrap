@@ -1,0 +1,70 @@
+---
+# ApplicationSet: org-infra-discovery
+# Discovers organization-specific infra directories under
+# argocd/orgs/{org-name}/ and rhacm/orgs/{org-name}/ in gdfkube-infra
+# and creates a per-org Application that syncs both paths.
+#
+# Note: Auto-sync is intentionally not enabled because Camel-generated
+# manifests require a manual review step before they reach the cluster.
+apiVersion: argoproj.io/v1alpha1
+kind: ApplicationSet
+metadata:
+  name: org-infra-discovery
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+  labels:
+    app.kubernetes.io/part-of: argocd
+    {{ .Values.managedLabel.key }}: {{ .Values.managedLabel.value | quote }}
+spec:
+  goTemplate: true
+  goTemplateOptions:
+    - missingkey=error
+  generators:
+    # Discover all infra directories (one per org).
+    # Structure: argocd/orgs/{org-name}/appproject.yaml,
+    #            rhacm/orgs/{org-name}/...
+    - git:
+        repoURL: {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.orgDiscovery) }}
+        revision: {{ .Values.targetRevision | quote }}
+        directories:
+          - path: argocd/orgs/*
+          - path: argocd/orgs/_*
+            exclude: true
+  template:
+    metadata:
+      name: 'infra-{{ "{{" }}.path.basename{{ "}}" }}'
+      namespace: openshift-gitops
+      annotations:
+        argocd.argoproj.io/manifest-generate-paths: 'argocd/orgs/{{ "{{" }}.path.basename{{ "}}" }};rhacm/orgs/{{ "{{" }}.path.basename{{ "}}" }}'
+      labels:
+        setic.gov.br/infra-type: org-setup
+        setic.gov.br/customer: '{{ "{{" }}.path.basename{{ "}}" }}'
+    spec:
+      project: {{ .Values.projects.platform }}
+      sources:
+        # ArgoCD resources (AppProject, ApplicationSet)
+        - repoURL: {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.orgDiscovery) }}
+          targetRevision: {{ .Values.targetRevision | quote }}
+          path: 'argocd/orgs/{{ "{{" }}.path.basename{{ "}}" }}'
+        # RHACM resources (ManagedClusterSet, Binding)
+        - repoURL: {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.orgDiscovery) }}
+          targetRevision: {{ .Values.targetRevision | quote }}
+          path: 'rhacm/orgs/{{ "{{" }}.path.basename{{ "}}" }}'
+      destination:
+        server: https://kubernetes.default.svc
+        # ArgoCD resources go to openshift-gitops, RHACM to
+        # setic-fleet-policies. Multi-source with different namespaces
+        # would require separate Applications; for simplicity we apply
+        # all to the cluster (namespace specified in each manifest).
+        namespace: openshift-gitops
+      syncPolicy:
+        syncOptions:
+          - CreateNamespace=false
+          - ServerSideApply=true
+        retry:
+          limit: 5
+          backoff:
+            duration: 5s
+            factor: 2
+            maxDuration: 3m

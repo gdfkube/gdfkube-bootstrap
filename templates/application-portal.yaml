@@ -1,0 +1,41 @@
+---
+# Application: gdfkube-portal
+# Manages Node.js portal app resources from
+# gdfkube-infra/applications/gdfkube/overlays/production/node-app.
+#
+# repoURL is computed from .Values.repos.portal so the portal source can
+# later move to the dedicated gdfkube-portal Gitea repo without touching
+# the infra reference.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gdfkube-portal
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/manifest-generate-paths: {{ .Values.paths.portal | quote }}
+  labels:
+    app.kubernetes.io/part-of: gdfkube
+    {{ .Values.managedLabel.key }}: {{ .Values.managedLabel.value | quote }}
+spec:
+  project: {{ .Values.projects.apps }}
+  source:
+    repoURL: {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.portal) }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: {{ .Values.paths.portal | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gdfkube
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

@@ -1,0 +1,14 @@
+# Editor / OS noise
+.DS_Store
+Thumbs.db
+*.swp
+*.swo
+*~
+
+# IDE
+.idea/
+.vscode/
+
+# Local rendered output
+/tmp-render/
+*.rendered.yaml

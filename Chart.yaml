@@ -1,0 +1,18 @@
+---
+apiVersion: v2
+name: gdfkube-bootstrap
+description: |
+  ArgoCD app-of-apps tree for the gdfkube provisioning pipeline. Templates
+  every Application, AppProject, and ApplicationSet so that the in-cluster
+  Gitea hostname and owner can be injected at sync time via Helm values
+  (consumed by the AgnosticD ocp4_workload_gitops_bootstrap role).
+type: application
+version: 0.1.0
+appVersion: "0.1.0"
+keywords:
+  - argocd
+  - gitops
+  - gdfkube
+maintainers:
+  - name: gdfkube
+home: https://github.com/gdfkube/gdfkube-bootstrap

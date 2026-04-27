@@ -1,0 +1,64 @@
+---
+# Default values for gdfkube-bootstrap.
+#
+# These defaults intentionally use OBVIOUS sentinel values
+# ("OVERRIDE-ME") so that an unparameterised render is detectable
+# by tests/test-helm-template.sh. The real values are injected at
+# sync time by AgnosticD through
+# ocp4_workload_gitops_bootstrap_helm_values:
+#
+#   gitea:
+#     externalUrl: "http://gitea-gitea.<apps-domain>"
+#     owner: "<gitea-admin>"
+
+gitea:
+  # Base URL of the in-cluster Gitea (no trailing slash).
+  # Override at deploy time. Sentinel default below MUST be replaced
+  # by the AgnosticD bootstrap workflow.
+  externalUrl: "https://gitea.OVERRIDE-ME.local"
+  # Gitea owner under which the source repos are mirrored.
+  owner: "OVERRIDE-ME"
+
+# Per-Application/AppProject/ApplicationSet target revision and source
+# repo overrides. Each entry's defaults match the in-cluster Gitea
+# mirror layout that ocp4_workload_gitea_operator produces.
+repos:
+  # The repository (under {{ gitea.owner }}) that holds the platform
+  # and application Kustomize overlays consumed by every child
+  # Application below.
+  infra: "gdfkube-infra"
+  # The repository that holds the standalone portal source. Kept as a
+  # separate value so the portal source can later move to its own repo
+  # (gdfkube-portal) without touching the infra reference.
+  portal: "gdfkube-infra"
+  # The repository that the org-infra-discovery ApplicationSet walks
+  # to discover per-org infra directories.
+  orgDiscovery: "gdfkube-infra"
+
+# Default targetRevision for all child Applications. ArgoCD treats
+# "HEAD" as "the default branch tip" for most Git providers.
+targetRevision: "HEAD"
+
+# Per-Application path overrides. Defaults match the existing layout
+# in gdfkube-infra; override only when relocating content.
+paths:
+  platformNamespaces: "platform/namespaces/"
+  platformRhacm: "platform/rhacm/"
+  mongodb: "applications/gdfkube/overlays/production/mongodb"
+  kafka: "applications/gdfkube/overlays/production/kafka"
+  camelConsumer: "applications/gdfkube/overlays/production/camel-consumer"
+  camelGiteaRbac: "applications/gdfkube/overlays/production/camel-consumer-gitea-rbac"
+  portal: "applications/gdfkube/overlays/production/node-app"
+
+# AppProject names. Applications reference these via spec.project.
+projects:
+  # Platform-tier project (platform-namespaces, platform-rhacm,
+  # org-infra-discovery ApplicationSet template).
+  platform: "gdfkube-platform"
+  # Application-tier project (mongodb, kafka, camel, portal).
+  apps: "gdfkube-apps"
+
+# Common label applied to every managed resource.
+managedLabel:
+  key: "setic.gov.br/managed"
+  value: "true"

@@ -1,0 +1,37 @@
+---
+# Application: gdfkube-kafka
+# Manages Kafka and Connect resources from
+# gdfkube-infra/applications/gdfkube/overlays/production/kafka.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gdfkube-kafka
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/manifest-generate-paths: {{ .Values.paths.kafka | quote }}
+  labels:
+    app.kubernetes.io/part-of: gdfkube
+    {{ .Values.managedLabel.key }}: {{ .Values.managedLabel.value | quote }}
+spec:
+  project: {{ .Values.projects.apps }}
+  source:
+    repoURL: {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.infra) }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: {{ .Values.paths.kafka | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gdfkube
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

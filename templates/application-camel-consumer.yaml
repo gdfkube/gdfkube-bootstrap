@@ -1,0 +1,41 @@
+---
+# Application: gdfkube-camel
+# Manages Camel consumer resources from
+# gdfkube-infra/applications/gdfkube/overlays/production/camel-consumer.
+#
+# Note: prune disabled intentionally — Camel-generated child resources
+# (KameletBinding, IntegrationKit) must not be pruned by ArgoCD because
+# the Camel-K operator owns their lifecycle.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gdfkube-camel
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "4"
+    argocd.argoproj.io/manifest-generate-paths: {{ .Values.paths.camelConsumer | quote }}
+  labels:
+    app.kubernetes.io/part-of: gdfkube
+    {{ .Values.managedLabel.key }}: {{ .Values.managedLabel.value | quote }}
+spec:
+  project: {{ .Values.projects.apps }}
+  source:
+    repoURL: {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.infra) }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: {{ .Values.paths.camelConsumer | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gdfkube
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - CreateNamespace=false
+      - PruneLast=true
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

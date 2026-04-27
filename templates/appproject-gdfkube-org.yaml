@@ -1,0 +1,44 @@
+---
+# AppProject: gdfkube-apps
+# Application-tier project for the gdfkube stack (MongoDB, Kafka, Camel,
+# Portal). Was previously named "gdfkube-org" in the discovery overlay
+# despite carrying the gdfkube-apps metadata; consolidated here for
+# clarity (file name preserved per Phase 2.1 reconciliation plan).
+apiVersion: argoproj.io/v1alpha1
+kind: AppProject
+metadata:
+  name: {{ .Values.projects.apps }}
+  namespace: openshift-gitops
+  labels:
+    app.kubernetes.io/part-of: argocd
+    {{ .Values.managedLabel.key }}: {{ .Values.managedLabel.value | quote }}
+spec:
+  description: "Application-tier project for gdfkube stack"
+  sourceRepos:
+    - {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.infra) }}
+    - {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.portal) }}
+  destinations:
+    - namespace: gdfkube
+      server: https://kubernetes.default.svc
+    - namespace: gitea
+      server: https://kubernetes.default.svc
+  clusterResourceWhitelist:
+    - group: ""
+      kind: Namespace
+  namespaceResourceWhitelist:
+    - group: ""
+      kind: "*"
+    - group: apps
+      kind: "*"
+    - group: kafka.strimzi.io
+      kind: "*"
+    - group: route.openshift.io
+      kind: Route
+    - group: build.openshift.io
+      kind: "*"
+    - group: image.openshift.io
+      kind: "*"
+    - group: batch
+      kind: Job
+    - group: rbac.authorization.k8s.io
+      kind: "*"

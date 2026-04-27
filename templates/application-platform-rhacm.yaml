@@ -1,0 +1,35 @@
+---
+# Application: platform-rhacm
+# Manages RHACM resources from gdfkube-infra/platform/rhacm/.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: platform-rhacm
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "2"
+    argocd.argoproj.io/manifest-generate-paths: {{ .Values.paths.platformRhacm | quote }}
+  labels:
+    app.kubernetes.io/part-of: argocd
+    {{ .Values.managedLabel.key }}: {{ .Values.managedLabel.value | quote }}
+spec:
+  project: {{ .Values.projects.platform }}
+  source:
+    repoURL: {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.infra) }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: {{ .Values.paths.platformRhacm | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: false
+    syncOptions:
+      - ServerSideApply=true
+      - CreateNamespace=false
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m

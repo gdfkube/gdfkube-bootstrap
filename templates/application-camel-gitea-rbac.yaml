@@ -1,0 +1,40 @@
+---
+# Application: gdfkube-camel-gitea-rbac
+# Manages cross-namespace RBAC for camel-consumer to read the
+# gitea-token secret in the gitea namespace.
+#
+# Separated from gdfkube-camel because the main camel-consumer overlay
+# applies namespace: gdfkube via kustomize, which would override these
+# resources' gitea namespace.
+apiVersion: argoproj.io/v1alpha1
+kind: Application
+metadata:
+  name: gdfkube-camel-gitea-rbac
+  namespace: openshift-gitops
+  annotations:
+    argocd.argoproj.io/sync-wave: "3"
+    argocd.argoproj.io/manifest-generate-paths: {{ .Values.paths.camelGiteaRbac | quote }}
+  labels:
+    app.kubernetes.io/part-of: gdfkube
+    {{ .Values.managedLabel.key }}: {{ .Values.managedLabel.value | quote }}
+spec:
+  project: {{ .Values.projects.apps }}
+  source:
+    repoURL: {{ include "gdfkube.repoURL" (dict "root" $ "repo" .Values.repos.infra) }}
+    targetRevision: {{ .Values.targetRevision | quote }}
+    path: {{ .Values.paths.camelGiteaRbac | quote }}
+  destination:
+    server: https://kubernetes.default.svc
+    namespace: gitea
+  syncPolicy:
+    automated:
+      selfHeal: true
+      prune: true
+    syncOptions:
+      - CreateNamespace=false
+    retry:
+      limit: 5
+      backoff:
+        duration: 5s
+        factor: 2
+        maxDuration: 3m
